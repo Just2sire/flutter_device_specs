@@ -1,0 +1,13 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+  package="com.example.flutter_device_info_plus">
+    <!-- Nécessaire pour ACCESS_WIFI_STATE / lecture d'infos réseau -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!-- Optionnel : utile si tu veux un jour exploiter la localisation du
+         réseau Wi-Fi (SSID...). Pas strictement requis par ce plugin tel quel,
+         mais c'est la permission historiquement liée à l'accès Wi-Fi détaillé
+         sur Android 6.0+. À ajouter seulement si nécessaire pour éviter de
+         demander une permission inutile à l'utilisateur. -->
+    <!-- <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" /> -->
+</manifest>
