@@ -626,6 +626,7 @@ class FlutterDeviceInfoPlusPlugin : FlutterPlugin, MethodChannel.MethodCallHandl
     }
 
     private fun calculateScreenSizeInches(widthPx: Int, heightPx: Int, densityDpi: Int): Double {
+        if (densityDpi <= 0) return 0.0
         val widthInches = widthPx / (densityDpi.toDouble())
         val heightInches = heightPx / (densityDpi.toDouble())
         return Math.sqrt((widthInches * widthInches) + (heightInches * heightInches))

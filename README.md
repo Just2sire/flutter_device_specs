@@ -1,15 +1,138 @@
 # flutter_device_info_plus
 
-A new Flutter plugin project.
+A comprehensive, performance-focused Flutter plugin for retrieving detailed, low-level hardware and system information. Specially optimized for Android, this plugin provides deep hardware introspection including real CPU frequency, cache specs, battery health, available sensors, network details, and security parameters.
 
-## Getting Started
+---
 
-This project is a starting point for a Flutter
-[plug-in package](https://flutter.dev/to/develop-plugins),
-a specialized package that includes platform-specific implementation code for
-Android and/or iOS.
+## 🚀 Features
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+This plugin goes beyond basic model numbers, providing deep diagnostics across seven categories:
 
+| Category | Retrieved Parameters |
+| :--- | :--- |
+| **📱 Identity & OS** | Brand, model, manufacturer, system version (Android level & build number), kernel version, and secure unique Android ID. |
+| **🖥️ Display** | Resolution, diagonal size (in inches), refresh rate, pixel density, orientation, and HDR support capabilities. |
+| **⚙️ Processor (CPU)** | Name/Hardware model, architecture (e.g., arm64, x86_64), logical core count, max hardware frequency, and system instruction features (e.g., NEON, AES). |
+| **🧠 Memory & Storage** | Commercial (advertised) RAM, real system RAM, available memory, real-time memory usage (%), and total/free internal storage space. |
+| **🔋 Battery** | Status (charging/discharging), level (%), health (good, overheat, dead, etc.), temperature, voltage, and hardware capacity (mAh). |
+| **🌐 Network** | Connection type (Wi-Fi, cellular, ethernet), internet validation status, link speed estimation, local IP, and MAC address. |
+| **🔒 Security** | Screen lock configuration, biometrics support (fingerprint, face unlock), and storage encryption status. |
+| **🔌 Sensors** | Hardware availability checking for: Accelerometer, Gyroscope, Magnetometer, Proximity, Ambient Light, Barometer, Temperature, Humidity, Step Counter, Heart Rate, and Gravity. |
+
+---
+
+## 🧠 Understanding Android RAM ("Commercial" vs "Real")
+
+On Android devices, the memory reported by the OS (`ActivityManager.MemoryInfo.totalMem`) is always **lower** than the RAM size listed on the product box (e.g., a phone advertised as having "8 GB of RAM" will report roughly `7.1 GB` of usable system RAM because a portion is permanently allocated to the GPU, baseband radio, and low-level firmware).
+
+To prevent user confusion, `flutter_device_info_plus` implements the following behavior:
+* **Android 14+ (API 34+)**: Uses the new `advertisedMem` API, which returns the rounded, consumer-facing value (e.g., exactly `8.0 GB`).
+* **Android < 14**: Gracefully falls back to the actual system-addressable memory (`totalMem`).
+* Both values (`totalPhysicalMemory` and `realPhysicalMemory`) are returned side-by-side inside `MemoryInfo` so you can choose which one to display.
+
+---
+
+## 📦 Installation
+
+Add `flutter_device_info_plus` to your `pubspec.yaml` dependencies:
+
+```yaml
+dependencies:
+  flutter_device_info_plus:
+    path: ../flutter_device_info_plus
+```
+
+Import it in your Dart code:
+
+```dart
+import 'package:flutter_device_info_plus/flutter_device_info_plus.dart';
+```
+
+---
+
+## 💻 Usage
+
+### 1. Initialize the Plugin
+Create an instance of `FlutterDeviceInfoPlus`:
+
+```dart
+final deviceInfoPlugin = FlutterDeviceInfoPlus();
+```
+
+### 2. Fetch Full Device Information
+Retrieve identity, display, CPU, memory, and security details in a single call:
+
+```dart
+try {
+  DeviceInfo info = await deviceInfoPlugin.getDeviceInfo();
+  
+  print('Device Model: ${info.model}');
+  print('Manufacturer: ${info.manufacturer}');
+  print('Android OS Version: ${info.systemVersion}');
+  print('Advertised RAM: ${info.memoryInfo.totalPhysicalMemoryGB} GB');
+  print('Real RAM: ${info.memoryInfo.realPhysicalMemory} bytes');
+  print('CPU Name: ${info.processorInfo.processorName}');
+} on PlatformException catch (e) {
+  print('Failed to get device info: ${e.message}');
+}
+```
+
+### 3. Fetch Memory Info Separately (Great for Monitoring)
+If you are building a dashboard and want to periodically refresh memory and storage stats without the overhead of fetching all device specs again, use `getMemoryInfo()`:
+
+```dart
+Timer.periodic(Duration(seconds: 2), (timer) async {
+  MemoryInfo mem = await deviceInfoPlugin.getMemoryInfo();
+  print('Available Memory: ${mem.availablePhysicalMemory} bytes');
+  print('Memory Usage: ${mem.memoryUsagePercentage}%');
+});
+```
+
+### 4. Fetch Battery & Network Status
+
+```dart
+// Fetch battery details
+BatteryInfo? battery = await deviceInfoPlugin.getBatteryInfo();
+if (battery != null) {
+  print('Battery Level: ${battery.batteryLevel}%');
+  print('Battery Health: ${battery.batteryHealth}');
+}
+
+// Fetch network status
+NetworkInfo network = await deviceInfoPlugin.getNetworkInfo();
+print('Connection Type: ${network.connectionType}');
+print('Is connected to internet: ${network.isConnected}');
+```
+
+### 5. Check Available Sensors
+
+```dart
+SensorInfo sensors = await deviceInfoPlugin.getSensorInfo();
+bool hasGyro = sensors.has('gyroscope');
+bool hasFingerprint = sensors.has('fingerprint');
+
+print('Has Gyroscope: $hasGyro');
+print('Has Fingerprint Reader: $hasFingerprint');
+```
+
+---
+
+## 🛠️ Platform Support & Integration
+
+### Android
+* **Minimum SDK**: API Level 24 (Android 7.0)
+* **Compile SDK**: API Level 34+ (Android 14)
+* No additional permissions are required for basic features. However, retrieving advanced Wi-Fi speeds or MAC addresses may require location or network state permissions depending on the target Android OS version.
+
+### iOS
+* **Min iOS Version**: 12.0
+* ⚠️ **Note**: This plugin is tailored for deep Android diagnostics. On iOS, calling the specific info methods (`getDeviceInfo`, `getMemoryInfo`, `getBatteryInfo`, `getSensorInfo`, `getNetworkInfo`) will return a clean `PlatformException` with an `UNIMPLEMENTED` code instead of silently crashing, allowing you to handle the platform check gracefully.
+
+---
+
+## 🏛️ Architecture
+
+This plugin is designed using the **Federated Plugin Architecture**:
+1. **[flutter_device_info_plus.dart](file:///C:/Users/Desire/Documents/Mobile/on_device_ai/flutter_device_info_plus/lib/flutter_device_info_plus.dart)**: The public entry point for applications.
+2. **[flutter_device_info_plus_platform_interface.dart](file:///C:/Users/Desire/Documents/Mobile/on_device_ai/flutter_device_info_plus/lib/flutter_device_info_plus_platform_interface.dart)**: The abstract interface class enforcing implementation rules.
+3. **[flutter_device_info_plus_method_channel.dart](file:///C:/Users/Desire/Documents/Mobile/on_device_ai/flutter_device_info_plus/lib/flutter_device_info_plus_method_channel.dart)**: The default channel-based implementation communicating with native layers.
