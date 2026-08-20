@@ -1,4 +1,4 @@
-package com.example.flutter_device_info_plus
+package com.just2sire.flutter_device_specs
 
 import android.app.ActivityManager
 import android.app.KeyguardManager
@@ -27,22 +27,18 @@ import java.net.NetworkInterface
 import java.util.*
 
 /**
- * Plugin Android pour `flutter_device_info_plus`.
+ * Android Plugin for `flutter_device_specs`.
  *
- * Expose, via un [MethodChannel], des informations détaillées sur l'appareil :
- * identité (modèle, marque, OS...), affichage, CPU, mémoire (RAM + stockage),
- * batterie, capteurs disponibles, réseau et sécurité.
- *
- * Toutes les méthodes natives sont appelées depuis Dart via le channel
- * `"flutter_device_info_plus"` (voir la classe Dart `FlutterDeviceInfoPlus`
- * dans `lib/flutter_device_info_plus.dart`).
+ * Exposes detailed hardware and system metrics via [MethodChannel] `"flutter_device_specs"`:
+ * identity, display, CPU, memory (commercial & real RAM, storage), battery, sensors,
+ * network, and security.
  */
-class FlutterDeviceInfoPlusPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
+class FlutterDeviceSpecsPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     private lateinit var channel: MethodChannel
     private lateinit var context: Context
 
     override fun onAttachedToEngine(@NonNull flutterPluginBinding: FlutterPlugin.FlutterPluginBinding) {
-        channel = MethodChannel(flutterPluginBinding.binaryMessenger, "flutter_device_info_plus")
+        channel = MethodChannel(flutterPluginBinding.binaryMessenger, "flutter_device_specs")
         channel.setMethodCallHandler(this)
         context = flutterPluginBinding.applicationContext
     }
@@ -53,9 +49,6 @@ class FlutterDeviceInfoPlusPlugin : FlutterPlugin, MethodChannel.MethodCallHandl
 
     override fun onMethodCall(@NonNull call: MethodCall, @NonNull result: MethodChannel.Result) {
         when (call.method) {
-            // Méthode d'origine du template `flutter create --template=plugin`.
-            // Conservée pour compatibilité ; n'a aucun lien avec les
-            // informations device/RAM/batterie ajoutées par ce plugin.
             "getPlatformVersion" -> {
                 result.success("Android ${Build.VERSION.RELEASE}")
             }
@@ -87,9 +80,6 @@ class FlutterDeviceInfoPlusPlugin : FlutterPlugin, MethodChannel.MethodCallHandl
                     result.error("ERROR", "Failed to get network info: ${e.message}", null)
                 }
             }
-            // Nouvelle méthode : informations mémoire (RAM + stockage) isolées.
-            // Utile si tu veux rafraîchir uniquement la mémoire (ex: polling)
-            // sans repayer le coût de tout `getDeviceInfo()`.
             "getMemoryInfo" -> {
                 try {
                     result.success(getMemoryInfo())
@@ -109,9 +99,7 @@ class FlutterDeviceInfoPlusPlugin : FlutterPlugin, MethodChannel.MethodCallHandl
         windowManager.defaultDisplay.getMetrics(displayMetrics)
         windowManager.defaultDisplay.getRealMetrics(displayMetrics)
 
-        // Get CPU info
         val cpuInfo = getCpuInfo()
-
         val deviceId = Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID) ?: "Unknown"
         val deviceName = Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME) ?: Build.MODEL ?: "Unknown"
 
@@ -126,8 +114,6 @@ class FlutterDeviceInfoPlusPlugin : FlutterPlugin, MethodChannel.MethodCallHandl
             "buildNumber" to Build.ID,
             "kernelVersion" to (System.getProperty("os.version") as String? ?: "Unknown"),
             "processorInfo" to cpuInfo,
-            // La mémoire (RAM + stockage) est désormais calculée dans sa propre
-            // fonction `getMemoryInfo()`, réutilisable indépendamment de getDeviceInfo().
             "memoryInfo" to getMemoryInfo(),
             "displayInfo" to mapOf(
                 "screenWidth" to displayMetrics.widthPixels,
@@ -142,55 +128,24 @@ class FlutterDeviceInfoPlusPlugin : FlutterPlugin, MethodChannel.MethodCallHandl
         )
     }
 
-    /**
-     * Calcule les informations mémoire de l'appareil : RAM (physique) et stockage interne.
-     *
-     * Point important sur la RAM : [ActivityManager.MemoryInfo.totalMem] renvoie la RAM
-     * **réellement** adressable par le système, qui est presque toujours **inférieure**
-     * à la RAM "commerciale" annoncée par le fabricant (ex: un téléphone vendu "8 Go"
-     * peut remonter ~7.1 Go via `totalMem`, car une partie de la RAM physique est
-     * réservée au firmware, à la radio, au framebuffer, etc.).
-     *
-     * Depuis Android 14 (API 34, `UPSIDE_DOWN_CAKE`), l'API expose
-     * [ActivityManager.MemoryInfo.advertisedMem], qui renvoie la RAM "arrondie" à la
-     * valeur marketing la plus proche (8 Go, 12 Go, 16 Go...). C'est exactement ce que
-     * font des apps comme Google AI Edge Gallery pour afficher "8 Go de RAM" au lieu de
-     * "7.1 Go" — un nombre plus cohérent avec ce que l'utilisateur a vu sur la fiche
-     * produit.
-     *
-     * Sur Android < 14, `advertisedMem` n'existe pas : on retombe sur `totalMem` (la
-     * valeur réelle, donc potentiellement "amputée" par rapport au chiffre commercial).
-     */
     private fun getMemoryInfo(): Map<String, Any?> {
         val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val memInfo = ActivityManager.MemoryInfo()
         activityManager.getMemoryInfo(memInfo)
 
-        // --- Stockage interne (inchangé) ---
         val statFs = StatFs(Environment.getDataDirectory().path)
         val totalStorage = statFs.blockCountLong * statFs.blockSizeLong
         val availableStorage = statFs.availableBlocksLong * statFs.blockSizeLong
         val usedStorage = totalStorage - availableStorage
 
-        // --- RAM réelle (toujours calculée, utile pour debug / fallback) ---
         val realPhysicalMemory = memInfo.totalMem
 
-        // --- CORRECTION DE LA RAM COMMERCIALE (style Google AI Edge Gallery) ---
-        // API 34+ (Android 14) : `advertisedMem` retourne directement la taille
-        // "arrondie" telle qu'annoncée par le fabricant (ex: pile 8 Go ou 12 Go,
-        // sans l'amputation due à la RAM réservée au système/firmware).
-        // En dessous de l'API 34, ce champ n'existe pas : on utilise `totalMem`
-        // comme fallback (valeur réelle, non arrondie).
         val totalPhysicalMemory = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            memInfo.advertisedMem // API 34+ (Android 14) : retourne pile 8 Go ou 12 Go sans amputation
+            memInfo.advertisedMem
         } else {
-            memInfo.totalMem // Fallback pour les versions antérieures à Android 14
+            memInfo.totalMem
         }
 
-        // Le pourcentage d'utilisation reste calculé sur la base de la mémoire
-        // réellement disponible au système (`totalMem`/`availMem`), et non sur la
-        // valeur commerciale arrondie : on veut un pourcentage fidèle à la réalité,
-        // même si la valeur "totale" affichée à l'utilisateur est arrondie.
         val memoryUsagePercentage = if (memInfo.totalMem > 0) {
             ((memInfo.totalMem - memInfo.availMem).toDouble() / memInfo.totalMem * 100)
         } else {
@@ -198,16 +153,9 @@ class FlutterDeviceInfoPlusPlugin : FlutterPlugin, MethodChannel.MethodCallHandl
         }
 
         return mapOf(
-            // RAM "commerciale" (arrondie sur Android 14+, réelle sinon) : c'est la
-            // valeur à afficher à l'utilisateur (ex: "8 Go de RAM").
             "totalPhysicalMemory" to totalPhysicalMemory,
-            // RAM réellement libre à cet instant (toujours la valeur système réelle).
             "availablePhysicalMemory" to memInfo.availMem,
-            // RAM réelle remontée par le système, AVANT arrondi commercial.
-            // Pratique pour du debug ou pour comparer les deux valeurs.
             "realPhysicalMemory" to realPhysicalMemory,
-            // Indique si la valeur `totalPhysicalMemory` ci-dessus provient de
-            // l'arrondi commercial (`advertisedMem`, API 34+) ou du fallback réel.
             "isAdvertisedMemory" to (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE),
             "totalStorageSpace" to totalStorage,
             "availableStorageSpace" to availableStorage,
@@ -230,18 +178,15 @@ class FlutterDeviceInfoPlusPlugin : FlutterPlugin, MethodChannel.MethodCallHandl
         val features = mutableListOf<String>()
 
         try {
-            // Try to read from /proc/cpuinfo
             val cpuInfoFile = File("/proc/cpuinfo")
             if (cpuInfoFile.exists()) {
                 val reader = FileReader(cpuInfoFile)
                 val content = reader.readText()
                 reader.close()
 
-                // Count cores
                 val processorMatches = Regex("processor\\s*:").findAll(content)
                 coreCount = processorMatches.count().coerceAtLeast(1)
 
-                // Get processor name
                 val processorNameMatch = Regex("Hardware\\s*:\\s*(.+)").find(content)
                 if (processorNameMatch != null) {
                     processorName = processorNameMatch.groupValues[1].trim()
@@ -252,24 +197,21 @@ class FlutterDeviceInfoPlusPlugin : FlutterPlugin, MethodChannel.MethodCallHandl
                     }
                 }
 
-                // Get max frequency - Method 1: /sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq
                 try {
                     val maxFreqFile = File("/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq")
                     if (maxFreqFile.exists() && maxFreqFile.canRead()) {
                         val freqKHz = maxFreqFile.readText().trim().toIntOrNull()
                         if (freqKHz != null && freqKHz > 0) {
-                            maxFrequency = freqKHz / 1000 // Convert kHz to MHz
+                            maxFrequency = freqKHz / 1000
                         }
                     }
                 } catch (e: Exception) {
                     // File not accessible
                 }
 
-                // Detect features from /proc/cpuinfo Features line
                 val featuresMatch = Regex("Features\\s*:\\s*(.+)", RegexOption.IGNORE_CASE).find(content)
                 if (featuresMatch != null) {
                     val featuresStr = featuresMatch.groupValues[1].trim().lowercase()
-                    // Common ARM features
                     if (featuresStr.contains("fp")) features.add("VFP")
                     if (featuresStr.contains("asimd") || featuresStr.contains("neon")) features.add("NEON")
                     if (featuresStr.contains("aes")) features.add("AES")
@@ -283,13 +225,11 @@ class FlutterDeviceInfoPlusPlugin : FlutterPlugin, MethodChannel.MethodCallHandl
                     if (featuresStr.contains("fcma")) features.add("FCMA")
                     if (featuresStr.contains("lrcpc")) features.add("LRCPC")
                 } else {
-                    // Fallback: check for common features in content
                     if (content.contains("neon", ignoreCase = true)) features.add("NEON")
                     if (content.contains("vfp", ignoreCase = true)) features.add("VFP")
                     if (content.contains("asimd", ignoreCase = true)) features.add("ASIMD")
                 }
 
-                // Add architecture-specific features
                 if (architecture.contains("arm64") || architecture.contains("aarch64")) {
                     if (!features.contains("ARMv8")) features.add("ARMv8")
                     if (!features.contains("AArch64")) features.add("AArch64")
@@ -301,7 +241,6 @@ class FlutterDeviceInfoPlusPlugin : FlutterPlugin, MethodChannel.MethodCallHandl
             // Fallback values
         }
 
-        // Fallback processor name
         if (processorName == "Unknown") {
             processorName = when {
                 architecture.contains("arm64") -> "ARM64 Processor"
@@ -312,7 +251,6 @@ class FlutterDeviceInfoPlusPlugin : FlutterPlugin, MethodChannel.MethodCallHandl
             }
         }
 
-        // Normalize architecture name
         val normalizedArch = when {
             architecture.contains("arm64") || architecture.contains("aarch64") -> "arm64"
             architecture.contains("armeabi-v7a") -> "armv7"
@@ -369,7 +307,6 @@ class FlutterDeviceInfoPlusPlugin : FlutterPlugin, MethodChannel.MethodCallHandl
         val voltage = batteryIntent.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1) / 1000.0
         val temperature = batteryIntent.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) / 10.0
 
-        // Try to get battery capacity (mAh) - this may not be available on all devices
         var batteryCapacity = 0
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
@@ -395,48 +332,20 @@ class FlutterDeviceInfoPlusPlugin : FlutterPlugin, MethodChannel.MethodCallHandl
 
         val availableSensors = mutableListOf<String>()
 
-        // Check for common sensors
-        if (sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) != null) {
-            availableSensors.add("accelerometer")
-        }
-        if (sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE) != null) {
-            availableSensors.add("gyroscope")
-        }
-        if (sensorManager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD) != null) {
-            availableSensors.add("magnetometer")
-        }
-        if (sensorManager.getDefaultSensor(Sensor.TYPE_PROXIMITY) != null) {
-            availableSensors.add("proximity")
-        }
-        if (sensorManager.getDefaultSensor(Sensor.TYPE_LIGHT) != null) {
-            availableSensors.add("light")
-        }
-        if (sensorManager.getDefaultSensor(Sensor.TYPE_PRESSURE) != null) {
-            availableSensors.add("barometer")
-        }
-        if (sensorManager.getDefaultSensor(Sensor.TYPE_AMBIENT_TEMPERATURE) != null) {
-            availableSensors.add("temperature")
-        }
-        if (sensorManager.getDefaultSensor(Sensor.TYPE_RELATIVE_HUMIDITY) != null) {
-            availableSensors.add("humidity")
-        }
-        if (sensorManager.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) != null) {
-            availableSensors.add("stepCounter")
-        }
-        if (sensorManager.getDefaultSensor(Sensor.TYPE_HEART_RATE) != null) {
-            availableSensors.add("heartRate")
-        }
-        if (sensorManager.getDefaultSensor(Sensor.TYPE_GRAVITY) != null) {
-            availableSensors.add("gravity")
-        }
-        if (sensorManager.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION) != null) {
-            availableSensors.add("linearAcceleration")
-        }
-        if (sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR) != null) {
-            availableSensors.add("rotationVector")
-        }
+        if (sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) != null) availableSensors.add("accelerometer")
+        if (sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE) != null) availableSensors.add("gyroscope")
+        if (sensorManager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD) != null) availableSensors.add("magnetometer")
+        if (sensorManager.getDefaultSensor(Sensor.TYPE_PROXIMITY) != null) availableSensors.add("proximity")
+        if (sensorManager.getDefaultSensor(Sensor.TYPE_LIGHT) != null) availableSensors.add("light")
+        if (sensorManager.getDefaultSensor(Sensor.TYPE_PRESSURE) != null) availableSensors.add("barometer")
+        if (sensorManager.getDefaultSensor(Sensor.TYPE_AMBIENT_TEMPERATURE) != null) availableSensors.add("temperature")
+        if (sensorManager.getDefaultSensor(Sensor.TYPE_RELATIVE_HUMIDITY) != null) availableSensors.add("humidity")
+        if (sensorManager.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) != null) availableSensors.add("stepCounter")
+        if (sensorManager.getDefaultSensor(Sensor.TYPE_HEART_RATE) != null) availableSensors.add("heartRate")
+        if (sensorManager.getDefaultSensor(Sensor.TYPE_GRAVITY) != null) availableSensors.add("gravity")
+        if (sensorManager.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION) != null) availableSensors.add("linearAcceleration")
+        if (sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR) != null) availableSensors.add("rotationVector")
 
-        // Check for biometric sensors
         val packageManager = context.packageManager
         if (packageManager.hasSystemFeature(PackageManager.FEATURE_FINGERPRINT)) {
             availableSensors.add("fingerprint")
@@ -466,7 +375,6 @@ class FlutterDeviceInfoPlusPlugin : FlutterPlugin, MethodChannel.MethodCallHandl
         val isConnected = connectionType != "none" && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
                 capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
 
-        // Get IP address
         var ipAddress = "unknown"
         try {
             val interfaces = NetworkInterface.getNetworkInterfaces()
@@ -486,10 +394,8 @@ class FlutterDeviceInfoPlusPlugin : FlutterPlugin, MethodChannel.MethodCallHandl
             // Ignore
         }
 
-        // Get MAC address (requires location permission on Android 6.0+)
         var macAddress = "unknown"
         try {
-            // First try WifiManager
             val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
             val wifiInfo: WifiInfo? = wifiManager?.connectionInfo
             val wifiMac = wifiInfo?.macAddress
@@ -500,7 +406,6 @@ class FlutterDeviceInfoPlusPlugin : FlutterPlugin, MethodChannel.MethodCallHandl
             // Ignore
         }
 
-        // Second try NetworkInterface
         if (macAddress == "unknown") {
             try {
                 val interfaces = NetworkInterface.getNetworkInterfaces()
@@ -514,7 +419,6 @@ class FlutterDeviceInfoPlusPlugin : FlutterPlugin, MethodChannel.MethodCallHandl
                         val mac = hardwareAddress.joinToString(":") { "%02X".format(it) }
                         if (mac != "02:00:00:00:00:00" && mac != "unknown") {
                             macAddress = mac
-                            // Prefer wlan0 or eth0
                             if (name.equals("wlan0", ignoreCase = true) || name.equals("eth0", ignoreCase = true)) {
                                 break
                             }
@@ -526,7 +430,6 @@ class FlutterDeviceInfoPlusPlugin : FlutterPlugin, MethodChannel.MethodCallHandl
             }
         }
 
-        // Third try reading from sysfs for wlan0 or eth0
         if (macAddress == "unknown") {
             try {
                 val paths = arrayOf("/sys/class/net/wlan0/address", "/sys/class/net/eth0/address")
@@ -545,7 +448,6 @@ class FlutterDeviceInfoPlusPlugin : FlutterPlugin, MethodChannel.MethodCallHandl
             }
         }
 
-        // Get network speed (approximate)
         val networkSpeed = when {
             capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> {
                 val linkSpeed = try {
@@ -558,16 +460,15 @@ class FlutterDeviceInfoPlusPlugin : FlutterPlugin, MethodChannel.MethodCallHandl
                 if (linkSpeed > 0) "${linkSpeed} Mbps" else "WiFi"
             }
             capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> {
-                // Check network type using link bandwidth or other available methods
                 val linkDownstream = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     capabilities.linkDownstreamBandwidthKbps
                 } else {
                     0
                 }
                 when {
-                    linkDownstream > 100000 -> "5G" // Approximate 5G speeds
-                    linkDownstream > 10000 -> "4G"  // Approximate 4G speeds
-                    linkDownstream > 1000 -> "3G"   // Approximate 3G speeds
+                    linkDownstream > 100000 -> "5G"
+                    linkDownstream > 10000 -> "4G"
+                    linkDownstream > 1000 -> "3G"
                     else -> "Mobile"
                 }
             }
@@ -599,9 +500,6 @@ class FlutterDeviceInfoPlusPlugin : FlutterPlugin, MethodChannel.MethodCallHandl
         val hasFaceUnlock = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
                 packageManager.hasSystemFeature(PackageManager.FEATURE_FACE)
 
-        // Check if device has screen lock enabled
-        // Note: Direct access to lock screen settings requires special permissions
-        // This is an approximation
         val keyguardManager = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
         val isDeviceSecure = keyguardManager?.isKeyguardSecure ?: false
         val screenLockEnabled = isDeviceSecure
@@ -632,43 +530,3 @@ class FlutterDeviceInfoPlusPlugin : FlutterPlugin, MethodChannel.MethodCallHandl
         return Math.sqrt((widthInches * widthInches) + (heightInches * heightInches))
     }
 }
-
-
-//package com.example.flutter_device_info_plus
-//
-//import io.flutter.embedding.engine.plugins.FlutterPlugin
-//import io.flutter.plugin.common.MethodCall
-//import io.flutter.plugin.common.MethodChannel
-//import io.flutter.plugin.common.MethodChannel.MethodCallHandler
-//import io.flutter.plugin.common.MethodChannel.Result
-//
-///** FlutterDeviceInfoPlusPlugin */
-//class FlutterDeviceInfoPlusPlugin :
-//    FlutterPlugin,
-//    MethodCallHandler {
-//    // The MethodChannel that will the communication between Flutter and native Android
-//    //
-//    // This local reference serves to register the plugin with the Flutter Engine and unregister it
-//    // when the Flutter Engine is detached from the Activity
-//    private lateinit var channel: MethodChannel
-//
-//    override fun onAttachedToEngine(flutterPluginBinding: FlutterPlugin.FlutterPluginBinding) {
-//        channel = MethodChannel(flutterPluginBinding.binaryMessenger, "flutter_device_info_plus")
-//        channel.setMethodCallHandler(this)
-//    }
-//
-//    override fun onMethodCall(
-//        call: MethodCall,
-//        result: Result
-//    ) {
-//        if (call.method == "getPlatformVersion") {
-//            result.success("Android ${android.os.Build.VERSION.RELEASE}")
-//        } else {
-//            result.notImplemented()
-//        }
-//    }
-//
-//    override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
-//        channel.setMethodCallHandler(null)
-//    }
-//}

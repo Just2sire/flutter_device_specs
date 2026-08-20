@@ -1,12 +1,12 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_device_info_plus/flutter_device_info_plus_method_channel.dart';
+import 'package:flutter_device_specs/flutter_device_specs_method_channel.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  final platform = MethodChannelFlutterDeviceInfoPlus();
-  const channel = MethodChannel('flutter_device_info_plus');
+  final platform = MethodChannelFlutterDeviceSpecs();
+  const channel = MethodChannel('flutter_device_specs');
 
   setUp(() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -112,7 +112,7 @@ void main() {
     expect(await platform.getPlatformVersion(), '42');
   });
 
-  test('getDeviceInfo décode correctement la RAM commerciale', () async {
+  test('getDeviceInfo decodes advertised and real RAM correctly', () async {
     final info = await platform.getDeviceInfo();
 
     expect(info.model, 'MockModel');
@@ -124,27 +124,27 @@ void main() {
     );
   });
 
-  test('getMemoryInfo décode correctement', () async {
+  test('getMemoryInfo decodes properly', () async {
     final mem = await platform.getMemoryInfo();
 
     expect(mem.totalPhysicalMemoryGB, 8.0);
     expect(mem.memoryUsagePercentage, 50.0);
   });
 
-  test('getBatteryInfo décode correctement', () async {
+  test('getBatteryInfo decodes properly', () async {
     final battery = await platform.getBatteryInfo();
 
     expect(battery, isNotNull);
     expect(battery!.batteryLevel, 80);
   });
 
-  test('getSensorInfo décode correctement', () async {
+  test('getSensorInfo decodes properly', () async {
     final sensors = await platform.getSensorInfo();
 
     expect(sensors.has('accelerometer'), isTrue);
   });
 
-  test('getNetworkInfo décode correctement', () async {
+  test('getNetworkInfo decodes properly', () async {
     final network = await platform.getNetworkInfo();
 
     expect(network.connectionType, 'wifi');

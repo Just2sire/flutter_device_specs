@@ -1,4 +1,4 @@
-group = "com.example.flutter_device_info_plus"
+group = "com.just2sire.flutter_device_specs"
 version = "1.0-SNAPSHOT"
 
 buildscript {
@@ -26,7 +26,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.flutter_device_info_plus"
+    namespace = "com.just2sire.flutter_device_specs"
 
     compileSdk = 36
 

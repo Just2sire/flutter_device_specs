@@ -1,1 +1,1 @@
-rootProject.name = "flutter_device_info_plus"
+rootProject.name = "flutter_device_specs"

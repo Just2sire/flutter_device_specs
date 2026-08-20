@@ -1,6 +1,6 @@
 # PHONE CAPACITY (Demo Application)
 
-This is the example application showing how to implement and use the `flutter_device_info_plus` plugin to build a beautiful, professional, and interactive hardware diagnostics dashboard.
+This is the example application showing how to implement and use the `flutter_device_specs` plugin to build a beautiful, professional, and interactive hardware diagnostics dashboard.
 
 ---
 

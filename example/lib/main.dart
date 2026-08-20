@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'dart:async';
 
-import 'package:flutter_device_info_plus/flutter_device_info_plus.dart';
+import 'package:flutter_device_specs/flutter_device_specs.dart';
 
 // Palette de couleur personnalisée
 const Color _emerald = Color(0xFF10B981);
@@ -69,7 +69,7 @@ class DeviceInfoScreen extends StatefulWidget {
 }
 
 class _DeviceInfoScreenState extends State<DeviceInfoScreen> with SingleTickerProviderStateMixin {
-  final _plugin = FlutterDeviceInfoPlus();
+  final _plugin = FlutterDeviceSpecs();
   late TabController _tabController;
 
   DeviceInfo? _deviceInfo;
