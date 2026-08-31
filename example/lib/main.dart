@@ -218,6 +218,19 @@ class _DeviceInfoScreenState extends State<DeviceInfoScreen> with SingleTickerPr
       items.add(_SearchItem('Adresse MAC / MAC Address', _networkInfo!.macAddress, 'Statut / Système', Icons.vibration));
     }
 
+    // Sensors
+    if (_sensorInfo != null) {
+      for (final sensor in SensorType.values) {
+        final isAvailable = _sensorInfo!.has(sensor);
+        items.add(_SearchItem(
+          'Capteur : ${sensor.label}',
+          isAvailable ? 'Présent' : 'Non détecté',
+          'Statut / Capteurs',
+          Icons.sensors,
+        ));
+      }
+    }
+
     // Filter list by query
     if (_searchQuery.trim().isNotEmpty) {
       final query = _searchQuery.toLowerCase();
@@ -532,7 +545,7 @@ class _DeviceInfoScreenState extends State<DeviceInfoScreen> with SingleTickerPr
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 child: Text(
-                  'Liste des capteurs détectés sur l\'appareil :',
+                  'Liste des capteurs détectés sur l\'appareil (cliquer pour voir le détail) :',
                   style: TextStyle(fontSize: 12, color: Colors.white70),
                 ),
               ),
@@ -541,19 +554,12 @@ class _DeviceInfoScreenState extends State<DeviceInfoScreen> with SingleTickerPr
                 child: Wrap(
                   spacing: 8,
                   runSpacing: 8,
-                  children: [
-                    _buildSensorChip('Accéléromètre', _sensorInfo!.has('accelerometer')),
-                    _buildSensorChip('Gyroscope', _sensorInfo!.has('gyroscope')),
-                    _buildSensorChip('Magnétomètre', _sensorInfo!.has('magnetometer')),
-                    _buildSensorChip('Capteur de proximité', _sensorInfo!.has('proximity')),
-                    _buildSensorChip('Luminosité', _sensorInfo!.has('light')),
-                    _buildSensorChip('Baromètre', _sensorInfo!.has('barometer')),
-                    _buildSensorChip('Température', _sensorInfo!.has('temperature')),
-                    _buildSensorChip('Humidité', _sensorInfo!.has('humidity')),
-                    _buildSensorChip('Compteur pas', _sensorInfo!.has('stepCounter')),
-                    _buildSensorChip('Cardiofréquencemètre', _sensorInfo!.has('heartRate')),
-                    _buildSensorChip('Gravité', _sensorInfo!.has('gravity')),
-                  ],
+                  children: SensorType.values
+                      .map((sensor) => _buildSensorChip(
+                            sensor,
+                            _sensorInfo!.has(sensor),
+                          ))
+                      .toList(),
                 ),
               ),
               const SizedBox(height: 12),
@@ -959,36 +965,110 @@ class _DeviceInfoScreenState extends State<DeviceInfoScreen> with SingleTickerPr
     );
   }
 
-  Widget _buildSensorChip(String name, bool isAvailable) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: isAvailable ? _emerald.withAlpha(26) : Colors.white.withAlpha(8),
+  Widget _buildSensorChip(SensorType sensor, bool isAvailable) {
+    return Tooltip(
+      message: '${sensor.label} : ${sensor.description}',
+      child: InkWell(
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: isAvailable ? _emerald : Colors.white12,
-          width: 1,
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            isAvailable ? Icons.check_circle : Icons.cancel_outlined,
-            size: 14,
-            color: isAvailable ? _emerald : Colors.white38,
-          ),
-          const SizedBox(width: 6),
-          Text(
-            name,
-            style: TextStyle(
-              color: isAvailable ? Colors.white : Colors.white38,
-              fontSize: 11,
-              fontWeight: isAvailable ? FontWeight.bold : FontWeight.normal,
+        onTap: () => _showSensorDialog(sensor, isAvailable),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: isAvailable ? _emerald.withAlpha(26) : Colors.white.withAlpha(8),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: isAvailable ? _emerald : Colors.white12,
+              width: 1,
             ),
           ),
-        ],
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                isAvailable ? Icons.check_circle : Icons.cancel_outlined,
+                size: 14,
+                color: isAvailable ? _emerald : Colors.white38,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                sensor.label,
+                style: TextStyle(
+                  color: isAvailable ? Colors.white : Colors.white38,
+                  fontSize: 11,
+                  fontWeight: isAvailable ? FontWeight.bold : FontWeight.normal,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
+    );
+  }
+
+  void _showSensorDialog(SensorType sensor, bool isAvailable) {
+    showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: Row(
+            children: [
+              Icon(
+                isAvailable ? Icons.check_circle : Icons.cancel_outlined,
+                color: isAvailable ? _emerald : Colors.redAccent,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  sensor.label,
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: isAvailable ? _emerald.withAlpha(30) : Colors.red.withAlpha(30),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  isAvailable ? 'Statut : Détecté sur l\'appareil' : 'Statut : Non détecté',
+                  style: TextStyle(
+                    color: isAvailable ? _emerald : Colors.redAccent,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Identifiant natif : ${sensor.value}',
+                style: const TextStyle(fontSize: 12, color: Colors.white60, fontStyle: FontStyle.italic),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Rôle du capteur :',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.white70),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                sensor.description,
+                style: const TextStyle(fontSize: 14, height: 1.4),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Fermer'),
+            )
+          ],
+        );
+      },
     );
   }
 

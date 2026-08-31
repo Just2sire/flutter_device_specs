@@ -1,4 +1,6 @@
 import 'package:flutter/services.dart';
+import 'package:flutter_device_specs/flutter_device_specs.dart';
+import 'package:flutter_device_specs/src/models/sensor_network_info.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_device_specs/flutter_device_specs_method_channel.dart';
 
@@ -141,7 +143,7 @@ void main() {
   test('getSensorInfo decodes properly', () async {
     final sensors = await platform.getSensorInfo();
 
-    expect(sensors.has('accelerometer'), isTrue);
+    expect(sensors.has(SensorType.accelerometer), isTrue);
   });
 
   test('getNetworkInfo decodes properly', () async {

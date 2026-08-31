@@ -83,7 +83,7 @@ class MockFlutterDeviceSpecsPlatform extends FlutterDeviceSpecsPlatform {
 
   @override
   Future<SensorInfo> getSensorInfo() => Future.value(
-        const SensorInfo(availableSensors: ['accelerometer', 'gyroscope']),
+        const SensorInfo(availableSensors: [SensorType.accelerometer, SensorType.gyroscope]),
       );
 
   @override
@@ -150,8 +150,44 @@ void main() {
 
     final sensors = await flutterDeviceSpecsPlugin.getSensorInfo();
 
-    expect(sensors.has('accelerometer'), isTrue);
-    expect(sensors.has('heartRate'), isFalse);
+    expect(sensors.has(SensorType.accelerometer), isTrue);
+    expect(sensors.has(SensorType.heartRate), isFalse);
+  });
+
+  test('SensorType enhanced enum provides value, label, and description', () {
+    for (final sensor in SensorType.values) {
+      expect(sensor.value.isNotEmpty, isTrue);
+      expect(sensor.label.isNotEmpty, isTrue);
+      expect(sensor.description.isNotEmpty, isTrue);
+    }
+
+    expect(SensorType.accelerometer.value, 'accelerometer');
+    expect(SensorType.accelerometer.label, 'Accéléromètre');
+    expect(SensorType.accelerometer.description, contains('accélération'));
+
+    expect(SensorType.gyroscope.label, 'Gyroscope');
+    expect(SensorType.proximity.label, 'Capteur de proximité');
+    expect(SensorType.fingerprint.label, contains('empreinte'));
+
+    // Parsing helpers
+    expect(SensorType.tryParse('accelerometer'), SensorType.accelerometer);
+    expect(SensorType.fromValue('gyroscope'), SensorType.gyroscope);
+    expect(SensorType.tryParse('non_existent_sensor'), isNull);
+    expect(SensorType.tryParse(null), isNull);
+  });
+
+  test('SensorInfo toMap and fromMap serialization', () {
+    final info = const SensorInfo(
+      availableSensors: [SensorType.accelerometer, SensorType.gyroscope],
+    );
+    final map = info.toMap();
+
+    expect(map['availableSensors'], ['accelerometer', 'gyroscope']);
+
+    final reconstructed = SensorInfo.fromMap(map);
+    expect(reconstructed.availableSensors.length, 2);
+    expect(reconstructed.has(SensorType.accelerometer), isTrue);
+    expect(reconstructed.has(SensorType.gyroscope), isTrue);
   });
 
   test('getNetworkInfo returns expected values', () async {

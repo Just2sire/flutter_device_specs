@@ -108,15 +108,27 @@ print('Connection Type: ${network.connectionType}');
 print('Is connected to internet: ${network.isConnected}');
 ```
 
-### 5. Check Available Sensors
+### 5. Check Available Sensors (Enhanced Enum)
+
+`SensorType` is implemented as an **Enhanced Enum** providing rich metadata for each sensor:
+* `sensor.value`: Raw native key identifier (e.g. `'accelerometer'`).
+* `sensor.label`: Clean human-readable French label (e.g. `'Accéléromètre'`).
+* `sensor.description`: Detailed French explanation of the sensor's role and purpose.
 
 ```dart
 SensorInfo sensors = await deviceSpecsPlugin.getSensorInfo();
-bool hasGyro = sensors.has('gyroscope');
-bool hasFingerprint = sensors.has('fingerprint');
+
+// Check specific sensors
+bool hasGyro = sensors.has(SensorType.gyroscope);
+bool hasFingerprint = sensors.has(SensorType.fingerprint);
 
 print('Has Gyroscope: $hasGyro');
 print('Has Fingerprint Reader: $hasFingerprint');
+
+// Iterate through all detected sensors with their French label & description
+for (final sensor in sensors.availableSensors) {
+  print('${sensor.label} (${sensor.value}): ${sensor.description}');
+}
 ```
 
 ---
