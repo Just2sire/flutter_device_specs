@@ -1,3 +1,11 @@
+## 0.1.1
+
+* **Enhanced Enum for Sensors**: Upgraded `SensorType` to an enhanced enum with `value`, `label` (French name), and `description` (sensor functionality).
+* Added `SensorType.tryParse()` and `SensorType.fromValue()` helper methods.
+* Improved example app with dynamic sensor list, tooltips, interactive details dialog, and search integration.
+* Added unit test coverage for sensor enum serialization and properties.
+* Documentation improvements in README.
+    
 ## 0.1.0
 
 * Initial release of `flutter_device_specs`.

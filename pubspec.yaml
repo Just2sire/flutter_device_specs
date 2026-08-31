@@ -1,6 +1,6 @@
 name: flutter_device_specs
 description: A Flutter plugin for deep Android hardware inspection, including advertised commercial RAM (Android 14+), CPU, battery, display, network, and sensors.
-version: 0.1.0
+version: 0.1.1
 homepage: https://github.com/Just2sire/flutter_device_specs
 repository: https://github.com/Just2sire/flutter_device_specs
 issue_tracker: https://github.com/Just2sire/flutter_device_specs/issues
